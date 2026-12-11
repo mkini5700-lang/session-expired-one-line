@@ -19,8 +19,14 @@ const LOGIN_BEAT = "Please log in again.";
 const PUNCH_BEAT =
   "Your unsaved work has already moved on \u2014 it is seeing other users now.";
 
+// The beats join on exactly one space; the separator is a named
+// constant so the composer and the validator can never drift apart
+// (a beat edited to carry a trailing space would otherwise silently
+// double the gap, and the validator would have to guess the join).
+const BEAT_SEPARATOR = " ";
+
 function buildLine(): string {
-  return `${NOTICE_BEAT} ${LOGIN_BEAT} ${PUNCH_BEAT}`;
+  return [NOTICE_BEAT, LOGIN_BEAT, PUNCH_BEAT].join(BEAT_SEPARATOR);
 }
 
 // Entry gate: /output/entry.txt must be UTF-8 text of 1 to 199
@@ -55,6 +61,25 @@ function validate(line: string): void {
   // trailing junk or a duplicated beat slip through the length gate.
   if (line !== buildLine()) {
     fail("entry is not exactly the composed beats");
+  }
+  // The join itself is checked, not just the result: each beat must
+  // sit exactly on a separator boundary — notice at the start followed
+  // by one separator, login framed by one separator on each side,
+  // punch at the end preceded by one separator. This catches a beat
+  // that smuggles in its own separator or a separator that drifted
+  // from the single space buildLine uses. (Splitting on the separator
+  // would not work here: the beats themselves contain spaces.)
+  if (!line.startsWith(NOTICE_BEAT + BEAT_SEPARATOR)) {
+    fail("entry notice beat is not followed by one separator");
+  }
+  if (
+    line.indexOf(BEAT_SEPARATOR + LOGIN_BEAT + BEAT_SEPARATOR) !==
+    NOTICE_BEAT.length
+  ) {
+    fail("entry login beat is not framed by one separator each side");
+  }
+  if (!line.endsWith(BEAT_SEPARATOR + PUNCH_BEAT)) {
+    fail("entry punch beat is not preceded by one separator");
   }
   const noticeAt = line.indexOf(NOTICE_BEAT);
   const loginAt = line.indexOf(LOGIN_BEAT);
